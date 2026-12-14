@@ -51,7 +51,7 @@ export class MarketView{
   const worker=instance('character-employee.glb',1.97);const workerPivot=new T.Group();workerPivot.add(worker);workerPivot.position.set(0,.06,-2.8);s.add(workerPivot);this.worker=workerPivot;this.worker.getObjectByName('arm-left').rotation.z=-1.37;this.worker.getObjectByName('arm-right').rotation.z=1.37;
   const pal=(c,w,p)=>m=>M(m?.name==='Pink'?p:m?.name==='White'?w:c);
   this.cat=this.makeCat('Cat.obj',1.62,pal(0x464b5d,0xd3cfc1,0xb47681),-.2,2.18,-.95);
-  this.rival=this.makeCat('Cat.obj',1.51,pal(0xa26854,0xe2c4a1,0xb26a76),4.05,1.5,2.13);
+  this.rival=this.makeCat('Cat.obj',1.51,pal(0xa26854,0xe2c4a1,0xb26a76),3.05,2.68,-.85);
   this.dog=this.makeCat('Dog.obj',1.69,()=>M(0x956d58),-3.82,1.95,-.64);this.dog.visible=false;
   const playerMark=sign('나','',.53,.24,'#1b4a53');playerMark.position.set(-.2,.077,2.94);playerMark.rotation.x=-Math.PI/2+.10;s.add(playerMark);
   this.decoyFish=instance('katakuchi_lo.glb',.79);this.decoyFish.visible=false;s.add(this.decoyFish);this.decoyAt=0;this.lastDecoy=0;this.pawMesh=this.arm(0xb287ba);this.playerPaw=this.arm(0xa3abb2);
@@ -68,14 +68,19 @@ export class MarketView{
  render(round,anim,dt){if(!this.worker)return;const {held,rival:r}=round;const hit=this.recoil&&anim-this.recoil.now<.85?this.recoil:null, age=hit?anim-hit.now:0, eye=hit?.by==='eye';const recoil=hit&&!this.reduced?Math.max(0,1-age/.55):0;
   this.worker.rotation.y=lerp(this.worker.rotation.y,eye?angleTo(hit.n):round.gaze,eye?.34:.22);this.worker.getObjectByName('arm-right').rotation.z=1.37-recoil*(eye?.92:0);this.worker.position.y=.06+Math.sin(anim*2)*.012;
   this.dog.visible=round.stage===2;this.dog.position.x=-3.82+Math.sin(anim*1.9)*.32;this.dog.rotation.y=-.62+Math.sin(anim*1.9)*.25;
-  this.rival.position.y=.015+Math.sin(anim*4)*.018;this.cat.position.y=.02+Math.sin(anim*3.4)*.024;this.cat.position.z=2.18+recoil*.49;this.cat.scale.y=1-recoil*.21;if(held>=0)this.cat.rotation.y=lerp(this.cat.rotation.y,-.95-spots[held][0]*.14,.13);
+  const active=r.slot>=0, reach=active?(r.state==='warn'?.45:1):0;
+  this.rival.position.x=lerp(this.rival.position.x,3.05-.16*reach,.16);
+  this.rival.position.z=lerp(this.rival.position.z,2.68-.23*reach,.16);
+  this.rival.rotation.y=lerp(this.rival.rotation.y,reach?-1.16+(r.slot%3-1)*.12:-.85,.13);
+  this.rival.position.y=.015+(this.reduced?0:Math.sin(anim*4)*.018);this.cat.position.y=.02+Math.sin(anim*3.4)*.024;this.cat.position.z=2.18+recoil*.49;this.cat.scale.y=1-recoil*.21;if(held>=0)this.cat.rotation.y=lerp(this.cat.rotation.y,-.95-spots[held][0]*.14,.13);
   if(round.decoy>this.lastDecoy+.1)this.decoyAt=anim;this.lastDecoy=round.decoy;
   const d=Math.min(1,(anim-this.decoyAt)/.52);this.decoyFish.visible=round.decoy>0;this.decoyFish.position.set(lerp(-.22,-3.95,d),.12+1.33*Math.sin(Math.PI*d),lerp(2.13,2.02,d));this.decoyFish.rotation.set(.12,d*7,(1-d)*1.3);
   this.cones.forEach((cone,i)=>{cone.visible=i===round.stage;if(!cone.visible)return;cone.rotation.y=eye?angleTo(hit.n):round.gaze;cone.material.color.setHex(eye?0xff5944:round.decoy>0?0xffc362:0xff9066);cone.material.opacity=eye?.56-age*.19:(round.decoy>0?.24:.32);});
   for(let n=0;n<spots.length;n++){const f=round.target(n);this.syncFish(n,f);const p=spots[n],g=this.display[n]?.g;const watch=eye?n===hit.n:round.watched[n];this.tray[n].emissive.setHex(watch?0xe56644:r.slot===n?0x9967cd:0x000000);this.tray[n].emissiveIntensity=watch?.42:.24;if(g){const fhold=held===n, tug=fhold&&r.state==='tug'&&r.slot===n;g.position.y=lerp(g.position.y,p[1]+(fhold?.12+Math.min(.12,round.progress*.1):0),.18);g.position.x=p[0]+(tug?(this.reduced?0:Math.sin(anim*31)*.10):0);g.position.z=lerp(g.position.z,p[2]+(fhold?.16:0)+(r.slot===n&&r.state==='paw'?-.09:0),.15);g.rotation.x=.19+(fhold?.10*Math.sin(anim*23):0);}}
   this.pawMesh.g.visible=false;this.playerPaw.g.visible=false;
-  if(r.slot>=0&&['paw','tug','warn'].includes(r.state)){const p=spots[r.slot];const k=r.state==='warn'?.5:1;this.rival.rotation.y=lerp(this.rival.rotation.y,2.13+(r.slot%3-1)*.17,.1);this.poseArm(this.pawMesh,[4.03,.5,1.75],[lerp(4,p[0]+.38,k),p[1]+.17,lerp(1.75,p[2]+.13,k)]);}
-  if(held>=0||round.swing>0){const target=spots[round.swing>0&&Number.isInteger(round.swingSlot)?round.swingSlot:held>=0?held:r.slot>=0?r.slot:1];this.poseArm(this.playerPaw,[this.cat.position.x,.4,this.cat.position.z-.02],[target[0]-.2,target[1]+.14,target[2]+.2+(round.swing>0?.26:0)]);}
+  if(r.slot>=0&&['paw','tug','warn'].includes(r.state)){const p=spots[r.slot];const k=r.state==='warn'?.5:1;const {x,z}=this.rival.position;this.poseArm(this.pawMesh,[x-.28,.49,z-.28],[lerp(x-.28,p[0]+.38,k),p[1]+.17,lerp(z-.28,p[2]+.13,k)]);}
+  if(round.swing>0&&round.swingSlot===null){const {x,z}=this.cat.position;this.poseArm(this.playerPaw,[x,.4,z-.02],[x+.65,.65,z-.56]);}
+  else if(held>=0||round.swing>0){const target=spots[round.swing>0&&Number.isInteger(round.swingSlot)?round.swingSlot:held>=0?held:r.slot>=0?r.slot:1];this.poseArm(this.playerPaw,[this.cat.position.x,.4,this.cat.position.z-.02],[target[0]-.2,target[1]+.14,target[2]+.2+(round.swing>0?.26:0)]);}
   this.motes.rotation.y=anim*.021;
   for(let i=this.fx.length-1;i>=0;i--){const f=this.fx[i];f.time-=dt;if(f.time<=0){this.scene.remove(f.g);f.g.material.dispose();f.g.geometry.dispose();this.fx.splice(i,1);}else{const p=1-f.time/.54;f.g.scale.setScalar(1+p*1.7);f.g.material.opacity=(1-p)*.78;}}
   this.renderer.render(this.scene,this.cam);
