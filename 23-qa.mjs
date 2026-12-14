@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import {Round} from './rules.mjs';
+import {Round,TUG_HITS} from './rules.mjs';
 function newRound(){const events=[];const r=new Round(()=>.5,(e,v)=>events.push([e,v]));r.start();return [r,events];}
 function step(r,n){while(n>1e-7){const d=Math.min(.02,n);r.step(d);n-=d;}}
 {
@@ -11,7 +11,15 @@ function step(r,n){while(n>1e-7){const d=Math.min(.02,n);r.step(d);n-=d;}}
 }
 {
  const [r,e]=newRound();r.rival={slot:2,state:'paw',time:1,next:0};assert(r.swat());assert.equal(r.score,25);assert.equal(r.swats,1);assert.equal(r.rival.state,'idle');assert(!r.swat());
- r.rival={slot:2,state:'paw',time:1,next:0};step(r,.45);assert(r.grab(2));step(r,.01);assert.equal(r.rival.state,'tug');assert(r.swat());step(r,.18);assert(r.swat());step(r,.18);assert(r.swat());assert.equal(r.tugs,1);r.gazePhase=-Math.PI/2;step(r,.66);assert(r.release());assert.deepEqual(e.filter(x=>x[0]==='tugHit').map(x=>x[1].hit),[1,2]);assert(e.some(x=>x[0]==='tugWin'));
+}
+{
+ const [r,e]=newRound();r.rival={slot:2,state:'warn',time:.17,next:0};assert(r.grab(2));step(r,.14);const before=r.progress;assert(before>0);step(r,.04);
+ assert.equal(r.rival.state,'tug');assert.equal(r.tugHits,0);assert.equal(r.score,0);const frozen=r.progress;assert(frozen>=before);assert(frozen<r.target(2).hold);
+ for(let i=1;i<=TUG_HITS;i++){assert(r.swat());assert.equal(r.tugHits,i);assert.equal(r.progress,frozen);if(i<TUG_HITS){assert.equal(r.score,0);step(r,.08);assert.equal(r.progress,frozen);}}
+ assert.equal(r.score,25);assert.equal(r.tugs,1);assert.equal(r.rival.state,'idle');step(r,.56);assert(r.progress>frozen);assert(r.release());assert.deepEqual(e.filter(x=>x[0]==='tugHit').map(x=>x[1].hit),[1,2,3,4]);assert(e.some(x=>x[0]==='tugWin'));
+}
+{
+ const [r]=newRound();r.rival={slot:2,state:'paw',time:1,next:0};assert(r.grab(2));assert.equal(r.rival.state,'tug');assert.equal(r.tugHits,0);assert.equal(r.score,0);assert(r.swat());assert.equal(r.tugHits,1);assert.equal(r.score,0);
 }
 {
  const [r]=newRound();r.rival={slot:4,state:'paw',time:1,next:0};assert(r.toss());assert.equal(r.baits,1);assert.equal(r.rival.state,'idle');assert(!r.toss());step(r,2.7);assert(r.toss());assert.equal(r.baits,0);
@@ -25,7 +33,7 @@ function step(r,n){while(n>1e-7){const d=Math.min(.02,n);r.step(d);n-=d;}}
  const [r]=newRound();for(let i=0;i<3;i++){r.held=0;r.caughtBy('eye');}assert.equal(r.mode,'end');assert(!r.clear);
 }
 {
- const [r,e]=newRound();r.rival={slot:2,state:'paw',time:1,next:0};assert(r.grab(2));step(r,.02);assert.equal(r.rival.state,'tug');assert(r.watched[2]===false);while(r.rival.state==='tug'&&r.t<2){r.gazePhase=-Math.PI/2;r.step(.02);}assert(e.some(x=>x[0]==='stolen'&&x[1].tug));assert.equal(r.held,-1);
+ const [r,e]=newRound();r.rival={slot:2,state:'paw',time:1,next:0};assert(r.grab(2));step(r,.02);assert.equal(r.rival.state,'tug');assert(r.watched[2]===false);while(r.rival.state==='tug'&&r.t<3){r.gazePhase=-Math.PI/2;r.step(.02);}assert(e.some(x=>x[0]==='stolen'&&x[1].tug));assert.equal(r.held,-1);
 }
 {
  const [r,e]=newRound();r.rival={slot:4,state:'paw',time:1,next:0};assert(r.grab(4));step(r,.02);r.caughtBy('eye');assert.equal(r.rival.state,'paw');assert(e.some(x=>x[0]==='caught'&&x[1].contest));assert.equal(r.strikes,1);
@@ -41,4 +49,4 @@ function step(r,n){while(n>1e-7){const d=Math.min(.02,n);r.step(d);n-=d;}}
  assert.equal(r.progress,0);assert.equal(r.score,0);assert.equal(r.held,2);
  step(r,.1);assert.equal(r.progress,0);
 }
-console.log('PASS: early release, catch, gaze, swat, whiff/freeze, spam, 3-hit tug, bait, guard hearing, timer, 3 strikes');
+console.log('PASS: early release, catch, gaze, swat, whiff/freeze, spam, 5-hit tug, contest entry and held fill, bait, guard hearing, timer, 3 strikes');
