@@ -21,6 +21,8 @@
 
 
 .target.meter-paused .meter i{background:#cfacfa}.swat-btn[aria-disabled=false][data-opportunity=false]{background:#243945;border-color:#927bb0}
+
+.tug-track{position:absolute;inset:auto 0 0;height:2px;background:#58415e}.tug-track i{display:block;height:100%;background:#f4bf8e;transform-origin:left}.swat-btn[data-tug=true]{background:#643754;border-color:#ffd596}.target.meter-paused .meter{box-shadow:0 0 0 1px #cca6ef}
 </style></head><body>
 <div id="shell">
 <header class="mast"><div class="brand"><svg viewBox="0 0 40 40" width="41" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="1.5" d="M3 20c5-8 16-10 24-2l9-6-1 16-8-6C18 30 8 28 3 20Z"/><circle fill="currentColor" cx="11" cy="19" r="1.4"/><path stroke="currentColor" d="M18 13v14M22 15v10"/></svg><div><span>항구 제03구역</span><b>새벽 생선시장</b></div></div><div class="mast-right"><span>STEALTH · ARCADE</span><button id="sound" class="quiet" type="button" aria-pressed="false">소리 끔</button><button id="book" class="quiet" type="button">도감 <b id="bookcount">0/8</b></button></div></header>
@@ -32,14 +34,14 @@
 <div id="hearing" hidden><span>경비견 소음 감지</span><div><i id="noise"></i></div></div>
 <div id="targets" aria-label="생선 좌판"></div>
 <button id="paw" type="button" hidden>앞발 쳐내기</button>
-<div id="effects" aria-hidden="true"><div id="impact-label" hidden></div><div id="tug-meter" hidden><b id="tug-title">앞발 쟁탈</b><span class="tug-pips"><i></i><i></i><i></i></span><b id="tug-count">0 / 3</b></div></div>
+<div id="effects" aria-hidden="true"><div id="impact-label" hidden></div><div id="tug-meter" hidden><b id="tug-title">앞발 쟁탈</b><span class="tug-pips"><i></i><i></i><i></i><i></i><i></i></span><b id="tug-count">0 / 5</b><span class="tug-track"><i id="tug-time"></i></span></div></div>
 <div id="feedback" role="status" aria-live="polite"></div>
 <div id="splash" class="cover"><div class="ticket"><div class="eyebrow"><i></i> 항구 야간판 <span>제 038 호</span></div><h1>새벽<br>생선시장<span>.</span></h1><p>해 뜨기 전 60초.<br>사람의 눈을 피해, 다른 고양이보다 먼저.</p><div class="ticket-bottom"><button id="start" type="button" disabled>시장을 여는 중…</button><small>첫 판은 준비되면 시작</small></div></div></div>
 <div id="result" class="cover" hidden><article class="gazette"><div class="paperline"><span>제3부두 소식지</span><span>호외 / 아침판</span></div><div class="papertitle">새벽시장 신문</div><p id="headline"></p><div id="resultscore"></div><div id="resultdetails"></div><div class="paper-actions"><button id="again" type="button">다시 도전</button><button id="share" type="button">신문 이미지</button></div><small id="sharestatus" role="status"></small></article></div>
 </section>
 <section class="console" aria-label="조작"><div class="control-note"><div class="mono">PLAYBOOK / 01</div><strong id="hint">생선을 꾹 누르고, 준비되면 떼세요.</strong><small id="subhint">붉은 시선이 닿기 전에 손을 떼면 숨을 수 있어요.</small></div><div class="action-set"><button id="swat" class="action swat-btn" type="button" aria-disabled="true"><b>앞발 쳐내기</b><small>SPACE · 한 번씩 누르기</small></button><button id="bait" class="action bait-btn" type="button" aria-disabled="true"><b>미끼 던지기 <i id="baitcount">2</i></b><small>E · 주의 돌리기</small></button></div></section>
 </main>
-<footer><span>FM / 038 <i>·</i> <span id="build">v0.1.2</span></span><span>키보드 1–6 홀드 / SPACE 쳐내기 / E 미끼</span><button id="credits" class="quiet" type="button">제작 정보</button></footer>
+<footer><span>FM / 038 <i>·</i> <span id="build">v0.1.3</span></span><span>키보드 1–6 홀드 / SPACE 쳐내기 / E 미끼</span><button id="credits" class="quiet" type="button">제작 정보</button></footer>
 </div>
 <dialog id="modal"><div class="modalbar"><div><span class="mono">HARBOR FIELD NOTES</span><h2 id="modaltitle">생선 도감</h2></div><button id="modalclose" class="quiet" type="button">닫기 ×</button></div><div id="modalbody"></div></dialog>
-<script>window.__FM_ASSETS__={"Cat.obj":"2-Cat.obj","Dog.obj":"3-Dog.obj","freezer.glb":"4-freezer.glb","Galmuri11-Bold.woff2":"5-Galmuri11-Bold.woff2","character-employee.glb":"6-character-employee.glb","aji_lo.glb":"7-aji_lo.glb","buri_lo.glb":"8-buri_lo.glb","kasago_lo.glb":"9-kasago_lo.glb","katakuchi_lo.glb":"10-katakuchi_lo.glb","kihada_lo.glb":"11-kihada_lo.glb","madai_lo.glb":"12-madai_lo.glb","saba_lo.glb":"13-saba_lo.glb","tachiuo_lo.glb":"14-tachiuo_lo.glb","meow.ogg":"15-meow.ogg","paw.ogg":"16-paw.ogg"};</script><script defer src="2-10-fm-v012.js"></script></body></html>
+<script>window.__FM_ASSETS__={"Cat.obj":"2-Cat.obj","Dog.obj":"3-Dog.obj","freezer.glb":"4-freezer.glb","Galmuri11-Bold.woff2":"5-Galmuri11-Bold.woff2","character-employee.glb":"6-character-employee.glb","aji_lo.glb":"7-aji_lo.glb","buri_lo.glb":"8-buri_lo.glb","kasago_lo.glb":"9-kasago_lo.glb","katakuchi_lo.glb":"10-katakuchi_lo.glb","kihada_lo.glb":"11-kihada_lo.glb","madai_lo.glb":"12-madai_lo.glb","saba_lo.glb":"13-saba_lo.glb","tachiuo_lo.glb":"14-tachiuo_lo.glb","meow.ogg":"15-meow.ogg","paw.ogg":"16-paw.ogg"};</script><script defer src="1-fm-v013.js"></script></body></html>
