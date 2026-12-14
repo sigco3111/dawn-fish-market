@@ -11,7 +11,7 @@ function step(r,n){while(n>1e-7){const d=Math.min(.02,n);r.step(d);n-=d;}}
 }
 {
  const [r,e]=newRound();r.rival={slot:2,state:'paw',time:1,next:0};assert(r.swat());assert.equal(r.score,25);assert.equal(r.swats,1);assert.equal(r.rival.state,'idle');assert(!r.swat());
- r.rival={slot:2,state:'paw',time:1,next:0};step(r,.2);assert(r.grab(2));step(r,.01);assert.equal(r.rival.state,'tug');assert(r.swat());step(r,.18);assert(r.swat());step(r,.18);assert(r.swat());assert.equal(r.tugs,1);step(r,.4);assert(r.release());assert.deepEqual(e.filter(x=>x[0]==='tugHit').map(x=>x[1].hit),[1,2]);assert(e.some(x=>x[0]==='tugWin'));
+ r.rival={slot:2,state:'paw',time:1,next:0};step(r,.45);assert(r.grab(2));step(r,.01);assert.equal(r.rival.state,'tug');assert(r.swat());step(r,.18);assert(r.swat());step(r,.18);assert(r.swat());assert.equal(r.tugs,1);r.gazePhase=-Math.PI/2;step(r,.66);assert(r.release());assert.deepEqual(e.filter(x=>x[0]==='tugHit').map(x=>x[1].hit),[1,2]);assert(e.some(x=>x[0]==='tugWin'));
 }
 {
  const [r]=newRound();r.rival={slot:4,state:'paw',time:1,next:0};assert(r.toss());assert.equal(r.baits,1);assert.equal(r.rival.state,'idle');assert(!r.toss());step(r,2.7);assert(r.toss());assert.equal(r.baits,0);
@@ -30,4 +30,15 @@ function step(r,n){while(n>1e-7){const d=Math.min(.02,n);r.step(d);n-=d;}}
 {
  const [r,e]=newRound();r.rival={slot:4,state:'paw',time:1,next:0};assert(r.grab(4));step(r,.02);r.caughtBy('eye');assert.equal(r.rival.state,'paw');assert(e.some(x=>x[0]==='caught'&&x[1].contest));assert.equal(r.strikes,1);
 }
-console.log('PASS: early release, catch, gaze, swat, tug, bait, guard hearing, timer, 3 strikes');
+{
+ const [r,e]=newRound();r.rivalReset(80);assert(r.grab(2));step(r,.16);const before=r.progress;
+ assert(r.swat());assert.equal(r.score,0);assert.equal(r.swats,0);assert(!r.swat());step(r,.30);assert.equal(r.progress,before);
+ step(r,.17);assert(r.progress>before);assert(e.some(x=>x[0]==='whiff'));
+}
+{
+ const [r]=newRound();r.rivalReset(80);assert(r.grab(2));
+ for(let i=0;i<7;i++){r.gazePhase=-Math.PI/2;assert(r.swat());step(r,.18);}
+ assert.equal(r.progress,0);assert.equal(r.score,0);assert.equal(r.held,2);
+ step(r,.1);assert.equal(r.progress,0);
+}
+console.log('PASS: early release, catch, gaze, swat, whiff/freeze, spam, 3-hit tug, bait, guard hearing, timer, 3 strikes');
