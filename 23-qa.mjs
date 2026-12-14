@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import {Round,TUG_HITS} from './rules.mjs';
+import {Round,TUG_HITS,FISH,GOLDEN,ORDER_BONUS} from './rules.mjs';
 function newRound(){const events=[];const r=new Round(()=>.5,(e,v)=>events.push([e,v]));r.start();return [r,events];}
 function step(r,n){while(n>1e-7){const d=Math.min(.02,n);r.step(d);n-=d;}}
 {
@@ -48,5 +48,34 @@ function step(r,n){while(n>1e-7){const d=Math.min(.02,n);r.step(d);n-=d;}}
  for(let i=0;i<7;i++){r.gazePhase=-Math.PI/2;assert(r.swat());step(r,.18);}
  assert.equal(r.progress,0);assert.equal(r.score,0);assert.equal(r.held,2);
  step(r,.1);assert.equal(r.progress,0);
+}
+
+function stepPin(r,n){while(n>1e-7){r.gazePhase=-Math.PI/2;const d=Math.min(.02,n);r.step(d);n-=d;}} // pins the sweep at -1.05 rad: slots 0,1,2,4 stay outside the cone
+{
+ // 오늘의 주문서: complete both items, bonus + order event fire once.
+ const [r,e]=newRound();r.order=[{id:'madai',need:2,have:0},{id:'saba',need:1,have:0}];
+ r.slots[0]={fish:FISH.find(f=>f.id==='madai'),refill:0};r.slots[1]={fish:FISH.find(f=>f.id==='saba'),refill:0};r.slots[2]={fish:FISH.find(f=>f.id==='madai'),refill:0};
+ r.rivalReset(80);
+ assert(r.grab(0));stepPin(r,1.3);assert(r.release());
+ assert(r.grab(1));stepPin(r,.95);assert(r.release());
+ assert(!r.orderDone);assert.equal(r.order[1].have,1);
+ assert(r.grab(2));stepPin(r,1.3);assert(r.release());
+ assert(r.orderDone);assert.equal(r.order[0].have,2);
+ const orders=e.filter(x=>x[0]==='order');assert.equal(orders.length,1);assert.equal(orders[0][1].bonus,ORDER_BONUS);
+ assert(r.score>=180*2+110+ORDER_BONUS,'order bonus added');
+}
+{
+ // 금빛 대어: scheduled spawn into an empty slot, long hold required.
+ const [r,e]=newRound();r.goldenAt=.5;r.slots[4]={fish:null,refill:999};r.rivalReset(80);
+ stepPin(r,.6);assert(r.goldenSpawned);assert.equal(r.target(4),GOLDEN);assert(e.some(x=>x[0]==='golden'&&x[1]===4));
+ assert(r.grab(4));stepPin(r,1.2);assert(!r.release(),'short hold cannot land the big one');
+ assert(r.grab(4));stepPin(r,2.3);assert(r.release());assert.equal(r.caught.golden,1);assert(r.score>=400);
+}
+{
+ // golden makes more noise than a same-size catch in stage 3.
+ const mk=()=>{const [r]=newRound();r.rivalReset(80);while(r.stage<2)r.step(.5);return r;};
+ const a=mk();a.slots[0]={fish:GOLDEN,refill:0};a.grab(0);stepPin(a,.5);
+ const b=mk();b.slots[0]={fish:FISH.find(f=>f.id==='madai'),refill:0};b.grab(0);stepPin(b,.5);
+ assert(a.noise>b.noise+6,`golden noisier: ${a.noise} vs ${b.noise}`);
 }
 console.log('PASS: early release, catch, gaze, swat, whiff/freeze, spam, 5-hit tug, contest entry and held fill, bait, guard hearing, timer, 3 strikes');
