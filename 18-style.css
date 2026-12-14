@@ -19,3 +19,5 @@
 @media(max-width:690px){#impact-label{font-size:14px;padding:4px 8px}#tug-meter{bottom:36px;font-size:11px;padding:5px 8px 6px}}
 
 .target.meter-paused .meter i{background:#cfacfa}.swat-btn[aria-disabled=false][data-opportunity=false]{background:#243945;border-color:#927bb0}
+
+.tug-track{position:absolute;inset:auto 0 0;height:2px;background:#58415e}.tug-track i{display:block;height:100%;background:#f4bf8e;transform-origin:left}.swat-btn[data-tug=true]{background:#643754;border-color:#ffd596}.target.meter-paused .meter{box-shadow:0 0 0 1px #cca6ef}
