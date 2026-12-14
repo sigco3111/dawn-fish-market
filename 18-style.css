@@ -17,3 +17,5 @@
 @keyframes fish-spark{0%{transform:translate(-50%,-50%) rotate(var(--r)) scale(.55);opacity:1}26%{opacity:1}100%{transform:translate(-50%,-50%) translate(var(--sx),var(--sy)) rotate(var(--r)) scale(.28);opacity:0}}
 @keyframes fish-ring-reduced{0%,55%{opacity:.9}100%{opacity:0}}@media(prefers-reduced-motion:reduce){.impact-ring{transform:translate(-50%,-50%);animation-name:fish-ring-reduced}}
 @media(max-width:690px){#impact-label{font-size:14px;padding:4px 8px}#tug-meter{bottom:36px;font-size:11px;padding:5px 8px 6px}}
+
+.target.meter-paused .meter i{background:#cfacfa}.swat-btn[aria-disabled=false][data-opportunity=false]{background:#243945;border-color:#927bb0}
