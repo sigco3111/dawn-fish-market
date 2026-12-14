@@ -50,11 +50,11 @@ spots.forEach((p,i)=>{const b=document.createElement('button');b.type='button';b
  b.addEventListener('pointerup',e=>{if(playingPointer!==e.pointerId)return;e.preventDefault();playingPointer=null;round.release();update();});
  b.addEventListener('pointercancel',e=>{if(playingPointer!==e.pointerId)return;playingPointer=null;round.release(true);});
  b.addEventListener('lostpointercapture',e=>{if(playingPointer===e.pointerId){playingPointer=null;round.release(true);}});
- b.addEventListener('keydown',e=>{if((e.key==='Enter'||e.code==='Space')&&round.mode==='run'&&!e.repeat){e.preventDefault();e.stopPropagation();if(round.grab(i))keyIndex=e.code;}});b.addEventListener('keyup',e=>{if(e.code===keyIndex){e.preventDefault();e.stopPropagation();keyIndex=null;round.release();}});
+ b.addEventListener('keydown',e=>{if(e.key==='Enter'&&round.mode==='run'&&!e.repeat){e.preventDefault();e.stopPropagation();if(round.grab(i))keyIndex=e.code;}});b.addEventListener('keyup',e=>{if(e.code===keyIndex){e.preventDefault();e.stopPropagation();keyIndex=null;round.release();}});
 });
 function bindAction(el,act){el.addEventListener('pointerdown',e=>{if(e.button!==0||pause)return;e.preventDefault();audioUnlock();act();});el.addEventListener('click',e=>{if(e.detail===0&&!pause){audioUnlock();act();}});}
 for(const b of [swat,paw])bindAction(b,()=>{round.swat();update();});bindAction(bait,()=>{round.toss();update();});
-window.addEventListener('keydown',e=>{if(round.mode!=='run'||pause||e.defaultPrevented)return;const i=/^Digit[1-6]$/.test(e.code)?Number(e.code.slice(-1))-1:-1;if(i>=0){e.preventDefault();if(!e.repeat&&round.grab(i)){keyIndex=e.code;audioUnlock();}}else if((e.code==='Space'||e.code==='KeyE')&&!(e.target instanceof HTMLButtonElement&&e.target.matches(':focus-visible'))){e.preventDefault();if(!e.repeat){audioUnlock();e.code==='Space'?round.swat():round.toss();}}});
+window.addEventListener('keydown',e=>{if(round.mode!=='run'||pause||e.defaultPrevented)return;const i=/^Digit[1-6]$/.test(e.code)?Number(e.code.slice(-1))-1:-1;if(i>=0){e.preventDefault();if(!e.repeat&&round.grab(i)){keyIndex=e.code;audioUnlock();}}else if(e.code==='Space'||e.code==='KeyE'){e.preventDefault();if(!e.repeat){audioUnlock();e.code==='Space'?round.swat():round.toss();update();}}});
 window.addEventListener('keyup',e=>{if(keyIndex===e.code){e.preventDefault();keyIndex=null;round.release();}});
 function retreat(){keyIndex=null;playingPointer=null;round.release(true);}
 window.addEventListener('blur',retreat);document.addEventListener('visibilitychange',()=>{if(document.hidden)retreat();stamp=0;});
@@ -66,6 +66,7 @@ function evt(kind,value){switch(kind){
  case 'tugHit':tugLinger=value.hit;setTug(value.hit);feel(value.n,'tugHit');view?.pulse(value.n,0xdcc0ff);audio('swat');break;
  case 'tugWin':tugOutcome='win';setTug(3,'win');feel(value,'tugWin');break;
  case 'swat':toast(tugOutcome==='win'&&tugUntil>anim?'쟁탈 승리! 앞발 +25':'앞발 쳐내기 +25');view?.pulse(value,0xdcc0ff);audio('swat');break;
+ case 'whiff':audio('paw');break;
  case 'bait':toast('미끼에 한눈파는 중');audio('bait');break;
  case 'stolen':if(value.tug){tugOutcome='lost';setTug(tugLinger,'lost');feel(value.n,'tugLost');}toast('라이벌이 먼저 가져갔어요',true);break;
  case 'caught':{const isDog=value.by==='dog';toast(isDog?'컹! 소리를 들켰어요 −45':'앗! 상인에게 들켰어요 −45',true);if(value.contest)tugMeter.hidden=true;view?.impact(value.n,value.by,anim);label(value.n,isDog?'소리 발각!':'시선 발각!',isDog?'dog':'eye');feel(value.n,isDog?'dog':'eye');audio('hurt');edgeFlash?.cancel();edgeFlash=effects.animate([{boxShadow:'inset 0 0 0 3px #ff956f,inset 0 0 85px #fc48276e'},{boxShadow:'inset 0 0 0 1px transparent,inset 0 0 20px transparent'}],{duration:motion.matches?180:620,easing:'ease-out'});break;}
@@ -75,10 +76,10 @@ function evt(kind,value){switch(kind){
 const phases=[['01 · 새벽 좌판','제3부두 · 위판장'],['02 · 눈치 싸움','제3부두 · 경매 직전'],['03 · 경비견 순찰','제3부두 · 순찰 구역']];
 function update(){const run=round.mode==='run';const stageN=round.stage;const seconds=Math.ceil(Math.max(0,60-round.t));$('score').textContent=String(round.score).padStart(4,'0');$('clock').firstChild.nodeValue=String(seconds).padStart(2,'0');$('timefill').style.transform=`scaleX(${seconds/60})`;$('clock').style.color=seconds<=10&&run?'#ff9d7f':'';$('combo').textContent=`연속 포획 ${round.combo}`;$('phase').textContent=phases[stageN][0];$('location').textContent=phases[stageN][1];$('marketTime').textContent=['04:58','04:59','05:00'][stageN];[...$('strikes').children].forEach((e,i)=>e.classList.toggle('lost',i>=3-round.strikes));$('strikes').setAttribute('aria-label',`기회 ${3-round.strikes}번`);
  $('radar').textContent=round.decoy>0?'미끼로 시선 분산':stageN===2?'시선 · 소음 주의':'상인의 시선을 피하세요';$('hearing').hidden=stageN<2||!run;$('noise').style.transform=`scaleX(${round.noise/100})`;$('noise').style.background=round.noise>72?'#ff8e78':'';
- const r=round.rival;if(markUntil<=anim)impactTag.hidden=true;if(r.state!=='tug'&&tugUntil<=anim)tugMeter.hidden=true;const swatOn=run&&['paw','tug'].includes(r.state);swat.setAttribute('aria-disabled',String(!swatOn));bait.setAttribute('aria-disabled',String(!run||!round.baits||round.decoy>.25||round.block>0));$('baitcount').textContent=round.baits;
+ const r=round.rival;if(markUntil<=anim)impactTag.hidden=true;if(r.state!=='tug'&&tugUntil<=anim)tugMeter.hidden=true;const swatOn=run&&['paw','tug'].includes(r.state);swat.setAttribute('aria-disabled',String(!run||round.block>0));swat.dataset.opportunity=String(swatOn);bait.setAttribute('aria-disabled',String(!run||!round.baits||round.decoy>.25||round.block>0));$('baitcount').textContent=round.baits;
  for(let i=0;i<6;i++){
   const f=round.target(i),n=tagNodes[i],b=n.button;if(n.f!==f){n.f=f;b.dataset.empty=String(!f);n.name.textContent=f?.name||'';n.size.textContent=f?`${SIZE[f.rank]} · ${f.points}`:'';b.setAttribute('aria-label',f?`${i+1}번 ${f.name} ${f.points}점, 누르고 기다리기`:'빈 좌판');}
-  const h=round.held===i;b.classList.toggle('hold',h);b.classList.toggle('ready',h&&f&&round.progress>=f.hold);b.classList.toggle('rival',run&&r.slot===i);const [x,,z]=spots[i];const watch=run&&round.watched[i];b.classList.toggle('threat',watch);if(h&&f)n.meter.style.transform=`scaleX(${Math.min(1,round.progress/f.hold)})`;
+  const h=round.held===i;b.classList.toggle('hold',h);b.classList.toggle('meter-paused',h&&(round.jolt>0||(r.state==='tug'&&r.slot===i)));b.classList.toggle('ready',h&&f&&round.progress>=f.hold);b.classList.toggle('rival',run&&r.slot===i);const [x,,z]=spots[i];const watch=run&&round.watched[i];b.classList.toggle('threat',watch);if(h&&f)n.meter.style.transform=`scaleX(${Math.min(1,round.progress/f.hold)})`;
   if(view){const [l,t]=view.project([x,1.18,z]);b.style.left=`${l}px`;b.style.top=`${t+(stage.clientWidth<=690?(i<3?16:0):8)}px`;}
  }
  paw.hidden=!swatOn;if(swatOn&&view){const [x,y,z]=spots[r.slot];const width=stage.clientWidth;let [l,t]=view.project([x+.4,y+.33,z-.12]);paw.style.left=`${Math.max(53,Math.min(width-53,l))}px`;paw.style.top=`${t-25}px`;paw.dataset.tug=String(r.state==='tug');paw.textContent=r.state==='tug'?`쟁탈 ${Math.max(0,Math.ceil((.99-round.tension)/.43))}번!`:'앞발 쳐내기';}
@@ -87,8 +88,9 @@ function update(){const run=round.mode==='run';const stageN=round.stage;const se
  else if(round.block>0){hint='잠깐 몸을 숨기는 중';sub='큰 생선일수록 더 오래 걸려요. 작은 생선부터 노려보세요.';}
  else if(r.state==='tug'){hint='쟁탈전! 누른 채 앞발 쳐내기를 연타하세요.';sub='다른 손가락이나 Space로 세 번 쳐내세요.';}
  else if(swatOn){hint='라이벌 앞발 도착! 지금 쳐내세요.';sub='보라색 앞발 표시나 아래 버튼을 탭하세요.';}
+ else if(round.jolt>0&&(!f||round.progress<f.hold)){hint='앞발 동작 · 포획 게이지 일시 정지';sub='채운 게이지는 유지되고 잠시 뒤 다시 차요.';}
  else if(f){const done=round.progress>=f.hold;hint=done?'지금 놓으면 획득!':`${f.name} 끌어오는 중`;sub=done?'손을 떼서 바구니에 담으세요.':stageN===2?'시선이 닿거나 소음이 차기 전에 놓으세요.':'위험하면 손을 떼고 다음 기회를 노리세요.';}
- else {hint=stageN===2?'상인의 시선과 경비견의 소음을 살피세요.':'생선을 꾹 누르고, 준비되면 떼세요.';sub=stageN===2?'큰 생선과 앞발 치기는 소음이 더 커요.':'큰 생선은 점수가 높고 라이벌이 더 자주 노려요.';}
+ else {hint=stageN===2?'상인의 시선과 경비견의 소음을 살피세요.':'생선을 꾹 누르고, 준비되면 떼세요.';sub=stageN===2?'큰 생선과 앞발 치기는 소음이 더 커요.':'앞발은 타이밍에 맞춰 한 번씩 누르세요.';}
  $('hint').textContent=hint;$('subhint').textContent=sub;
 }
 function launch(){retreat();edgeFlash?.cancel();resultAt=0;view?.resetEffects();effects.querySelectorAll('.impact-ring,.impact-spark').forEach(e=>e.remove());impactTag.hidden=tugMeter.hidden=true;markUntil=tugUntil=tugLinger=0;tugOutcome='';round=new Round(Math.random,evt);$('result').hidden=true;$('splash').hidden=true;$('sharestatus').textContent='';$('feedback').className='';audioUnlock();try{document.activeElement?.blur();}catch{}round.start();toast('새벽 장사 시작!');update();}
