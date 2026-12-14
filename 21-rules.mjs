@@ -15,7 +15,7 @@ export const GAZE=[{speed:1.2,half:.245,grace:.16},{speed:1.65,half:.30,grace:.1
 export const angleTo=n=>Math.atan2(spots[n][0],spots[n][2]+2.8);
 const clamp=(x,a,b)=>Math.max(a,Math.min(b,x));
 export class Round{
- constructor(random=Math.random,emit=()=>{}){this.rng=random;this.emit=emit;this.t=0;this.mode='ready';this.stage=0;this.score=0;this.combo=0;this.bestCombo=0;this.strikes=0;this.baits=2;this.swats=0;this.tugs=0;this.caught={};this.slots=[0,2,1,4,5,3].map(i=>({fish:FISH[i],refill:0}));this.held=-1;this.progress=0;this.rival={slot:-1,state:'idle',time:0,next:2.6};this.noise=0;this.alert=0;this.block=0;this.decoy=0;this.gaze=-.7;this.gazePhase=-1.15;this.watched=spots.map(()=>false);this.swing=0;this.last=[];}
+ constructor(random=Math.random,emit=()=>{}){this.rng=random;this.emit=emit;this.t=0;this.mode='ready';this.stage=0;this.score=0;this.combo=0;this.bestCombo=0;this.strikes=0;this.baits=2;this.swats=0;this.tugs=0;this.caught={};this.slots=[0,2,1,4,5,3].map(i=>({fish:FISH[i],refill:0}));this.held=-1;this.progress=0;this.rival={slot:-1,state:'idle',time:0,next:2.6};this.noise=0;this.alert=0;this.block=0;this.decoy=0;this.jolt=0;this.gaze=-.7;this.gazePhase=-1.15;this.watched=spots.map(()=>false);this.swing=0;this.last=[];}
  start(){this.mode='run';this.emit('start');}
  target(n){return this.slots[n]?.fish;}
  grab(n){if(this.mode!=='run'||this.held>=0||this.block>0||!this.target(n))return false;this.held=n;this.progress=0;this.tension=0;this.exposure=0;this.emit('grab',n);return true;}
@@ -25,14 +25,15 @@ export class Round{
  this.combo++;this.bestCombo=Math.max(this.bestCombo,this.combo);const points=f.points+Math.min(80,(this.combo-1)*15);this.score+=points;this.caught[f.id]=(this.caught[f.id]||0)+1;this.last.unshift(f.name);this.last.length=Math.min(4,this.last.length);this.take(n);if(this.rival.slot===n)this.rivalReset(.8);this.emit('catch',{n,points,fish:f});return true;}
  take(n){this.slots[n]={fish:null,refill:this.t+.67};}
  rivalReset(wait){const r=this.rival;r.state='idle';r.slot=-1;r.time=0;r.next=this.t+wait;}
- swat(){const r=this.rival;if(this.mode!=='run'||this.block>0||!['paw','tug'].includes(r.state)||this.swing>0)return false;this.swing=.16;this.noise=clamp(this.noise+(this.stage===2?21:0),0,100);const n=r.slot;this.swingSlot=n;
- if(r.state==='tug'){this.tension+=.43;if(this.tension<.99){this.emit('tugHit',{n,hit:Math.round(this.tension/.43)});return true;}this.tugs++;this.progress+=.22;this.emit('tugWin',n);}
+ swat(){const r=this.rival;if(this.mode!=='run'||this.block>0||this.swing>0)return false;this.swing=.16;this.swingSlot=null;if(!['paw','tug'].includes(r.state)){this.jolt=.45;this.emit('whiff');return true;}this.noise=clamp(this.noise+(this.stage===2?21:0),0,100);const n=r.slot;this.swingSlot=n;
+ if(r.state==='tug'){this.tension+=.43;if(this.tension<.99){this.emit('tugHit',{n,hit:Math.round(this.tension/.43)});return true;}this.tugs++;this.progress+=.22;this.jolt=Math.max(this.jolt,.24);this.emit('tugWin',n);}
+ else this.jolt=.45;
  this.swats++;this.score+=25;this.rivalReset(1.25);this.emit('swat',n);return true;}
  toss(){if(this.mode!=='run'||!this.baits||this.decoy>.25||this.block>0)return false;this.baits--;this.decoy=2.9;this.noise=Math.max(0,this.noise-27);if(this.rival.state!=='idle')this.rivalReset(2.4);else this.rival.next=Math.max(this.rival.next,this.t+2.4);this.emit('bait');return true;}
  caughtBy(by){if(this.held<0)return;const n=this.held,contest=this.rival.slot===n&&this.rival.state==='tug';this.release(true);this.strikes++;this.combo=0;this.score=Math.max(0,this.score-45);this.block=1.03;this.alert=1;this.noise=35;this.emit('caught',{n,by,contest});if(this.strikes>=3)this.finish(false);}
  finish(clear){if(this.mode!=='run')return;this.release(true);this.mode='end';this.clear=clear;this.emit('end');}
  step(dt){if(this.mode!=='run')return;this.t+=dt;if(this.t>=60){this.t=60;this.finish(true);return;}const stage=this.t>=40?2:this.t>=20?1:0;if(stage!==this.stage){this.stage=stage;this.emit('stage',stage);}
- this.block=Math.max(0,this.block-dt);this.alert=Math.max(0,this.alert-dt);this.decoy=Math.max(0,this.decoy-dt);this.swing=Math.max(0,this.swing-dt);
+ this.block=Math.max(0,this.block-dt);this.alert=Math.max(0,this.alert-dt);this.decoy=Math.max(0,this.decoy-dt);this.swing=Math.max(0,this.swing-dt);this.jolt=Math.max(0,this.jolt-dt);
  const gaze=GAZE[stage];this.gazePhase+=dt*gaze.speed;
  this.gaze=this.decoy>0?-1.92:Math.sin(this.gazePhase)*1.05;
  for(let i=0;i<spots.length;i++)this.watched[i]=this.decoy<=0&&Math.abs(angleTo(i)-this.gaze)<gaze.half;
@@ -46,7 +47,7 @@ export class Round{
   else if(r.state==='paw'&&this.held===r.slot){r.state='tug';r.time=1.62;this.tension=0;this.emit('tug',r.slot);}
   else if((r.state==='paw'||r.state==='tug')&&r.time<=0){const n=r.slot,tug=r.state==='tug';if(this.held===n){this.release(true);this.combo=0;}this.take(n);this.rivalReset(stage===0?1.47:.97);this.emit('stolen',{n,tug});}
  }
- if(this.held>=0){const n=this.held,f=this.target(n);if(!f){this.release(true);return;}const tug=r.state==='tug'&&r.slot===n;if(!tug)this.progress+=dt;
+ if(this.held>=0){const n=this.held,f=this.target(n);if(!f){this.release(true);return;}const tug=r.state==='tug'&&r.slot===n;if(!tug&&this.jolt<=0)this.progress+=dt;
   if(stage===2){this.noise=clamp(this.noise+dt*(26+f.rank*13+(tug?18:0))*(this.decoy>0?.3:1),0,100);if(this.noise>=100){this.caughtBy('dog');return;}}
   this.exposure=this.watched[n]?this.exposure+dt:0;if(this.exposure>gaze.grace)this.caughtBy('eye');
  } else this.noise=clamp(this.noise-dt*39,0,100);
