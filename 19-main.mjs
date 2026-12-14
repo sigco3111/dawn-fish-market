@@ -4,7 +4,7 @@ const $=id=>document.getElementById(id);
 const storage={get(k,f){try{return JSON.parse(localStorage.getItem('dawn-fish-market:'+k))??f;}catch{return f;}},set(k,v){try{localStorage.setItem('dawn-fish-market:'+k,JSON.stringify(v));}catch{}}};
 const filterBook=obj=>Object.fromEntries(FISH.map(f=>[f.id,Math.max(0,Number(obj?.[f.id])||0)]));
 let book=filterBook(storage.get('book',{})),record=Number(storage.get('record',0))||0,sound=storage.get('sound',false),mutedByModal=false,view,round,toastAge=0,pause=false;
-let playingPointer=null,keyIndex=null,pawTarget=-1,stamp=0,anim=0,lastRender=0;
+let playingPointer=null,keyIndex=null,stamp=0,anim=0,lastRender=0;
 const stage=$('stage'), start=$('start'), paw=$('paw'), swat=$('swat'), bait=$('bait'), modal=$('modal');
 const asset=f=>window.__FM_ASSETS__?.[f]||f;
 const sfx={meow:new Audio(asset('meow.ogg')),paw:new Audio(asset('paw.ogg'))};sfx.meow.volume=.55;sfx.paw.volume=.40;
@@ -16,6 +16,34 @@ $('sound').addEventListener('click',()=>{sound=!sound;storage.set('sound',sound)
 function updateBook(){ $('bookcount').textContent=`${FISH.filter(f=>book[f.id]).length}/${FISH.length}`; }
 updateBook();
 function toast(text,bad=false){const f=$('feedback');if(f.textContent!==text)f.textContent=text;f.className=bad?'show danger':'show';toastAge=1.75;}
+const effects=$('effects'), impactTag=$('impact-label'), tugMeter=$('tug-meter');
+const motion=matchMedia('(prefers-reduced-motion: reduce)');
+let markUntil=0,tugUntil=0,tugLinger=0,tugOutcome='',resultAt=0,edgeFlash;
+function label(n,text,kind){
+ const [x,y,z]=spots[n],[px,py]=view.project([x,y+.28,z]);
+ impactTag.style.setProperty('--x',`${Math.min(stage.clientWidth-66,Math.max(66,px))}px`);
+ impactTag.style.setProperty('--y',`${py-58}px`);
+ impactTag.dataset.kind=kind;impactTag.textContent=text;impactTag.hidden=false;markUntil=anim+.85;
+}
+function feel(n,kind){
+ const reduce=motion.matches;
+ const [x,y,z]=spots[n],[px,py]=view.project([x,y+.30,z]);
+ const ring=document.createElement('div');ring.className=`impact-ring ${kind}`;ring.style.left=`${px}px`;ring.style.top=`${py}px`;
+ ring.addEventListener('animationend',()=>ring.remove(),{once:true});effects.append(ring);
+ if(!reduce){for(let i=0;i<9;i++){
+  const a=(i*2.39996)+(kind==='tugHit'?.48:0),d=27+(i*13)%39;
+  const spark=document.createElement('i');spark.className=`impact-spark ${kind}`;
+  spark.style.cssText=`left:${px}px;top:${py}px;--sx:${Math.cos(a)*d}px;--sy:${Math.sin(a)*d*.75}px;--r:${a}rad`;
+  spark.addEventListener('animationend',()=>spark.remove(),{once:true});effects.append(spark);
+ }}
+}
+function setTug(hit,kind=''){
+ tugMeter.dataset.kind=kind;tugMeter.hidden=false;
+ $('tug-title').textContent=kind==='win'?'쟁탈 승리':kind==='lost'?'쟁탈 실패':'앞발 쟁탈';
+ $('tug-count').textContent=`${hit} / 3`;
+ for(let i=0;i<3;i++)tugMeter.querySelectorAll('.tug-pips i')[i].classList.toggle('lit',i<hit);
+ if(kind)tugUntil=anim+.8;
+}
 const tagNodes=[];
 spots.forEach((p,i)=>{const b=document.createElement('button');b.type='button';b.className='target';b.dataset.slot=i;b.innerHTML=`<div class="meter"><i></i></div><span class="tag"><i>${i+1}</i><b></b><small></small></span>`;$('targets').append(b);tagNodes.push({button:b,meter:b.querySelector('.meter i'),name:b.querySelector('b'),size:b.querySelector('small'),f:null});
  b.addEventListener('contextmenu',e=>e.preventDefault());b.addEventListener('pointerdown',e=>{if(e.button!==0||playingPointer!==null||pause)return;e.preventDefault();if(round.grab(i)){update();playingPointer=e.pointerId;try{b.setPointerCapture(e.pointerId);}catch{}audioUnlock();}});
@@ -34,22 +62,23 @@ function evt(kind,value){switch(kind){
  case 'grab':audio('paw');break;
  case 'catch':{const f=value.fish,isNew=!book[f.id];book[f.id]=(book[f.id]||0)+1;storage.set('book',book);updateBook();toast(`${f.name} +${value.points}${isNew?' · 도감 등록':''}`);view?.pulse(value.n,0xa5ddc4);audio('catch');break;}
  case 'rival':audio('meow');break;
- case 'tug':toast('쟁탈전! 앞발 버튼을 빠르게 세 번');break;
- case 'tugHit':audio('swat');break;
- case 'swat':toast('앞발 쳐내기 +25');view?.pulse(value,0xdcc0ff);audio('swat');break;
+ case 'tug':tugOutcome='';tugUntil=0;tugLinger=0;setTug(0);feel(value,'tugHit');toast('쟁탈전! 앞발 버튼을 빠르게 세 번');break;
+ case 'tugHit':tugLinger=value.hit;setTug(value.hit);feel(value.n,'tugHit');view?.pulse(value.n,0xdcc0ff);audio('swat');break;
+ case 'tugWin':tugOutcome='win';setTug(3,'win');feel(value,'tugWin');break;
+ case 'swat':toast(tugOutcome==='win'&&tugUntil>anim?'쟁탈 승리! 앞발 +25':'앞발 쳐내기 +25');view?.pulse(value,0xdcc0ff);audio('swat');break;
  case 'bait':toast('미끼에 한눈파는 중');audio('bait');break;
- case 'stolen':toast('라이벌이 먼저 가져갔어요',true);break;
- case 'caught':{const isDog=value.by==='dog';toast(isDog?'컹! 소리를 들켰어요 −45':'앗! 상인에게 들켰어요 −45',true);view?.pulse(value.n,0xf9996d);audio('hurt');stage.classList.add('hit');setTimeout(()=>stage.classList.remove('hit'),300);break;}
- case 'stage':toast(value===1?'2막 · 상인이 더 빨리 둘러봐요':'3막 · 경비견은 소리를 들어요');break;
- case 'end':result();audio('end');break;
+ case 'stolen':if(value.tug){tugOutcome='lost';setTug(tugLinger,'lost');feel(value.n,'tugLost');}toast('라이벌이 먼저 가져갔어요',true);break;
+ case 'caught':{const isDog=value.by==='dog';toast(isDog?'컹! 소리를 들켰어요 −45':'앗! 상인에게 들켰어요 −45',true);if(value.contest)tugMeter.hidden=true;view?.impact(value.n,value.by,anim);label(value.n,isDog?'소리 발각!':'시선 발각!',isDog?'dog':'eye');feel(value.n,isDog?'dog':'eye');audio('hurt');edgeFlash?.cancel();edgeFlash=effects.animate([{boxShadow:'inset 0 0 0 3px #ff956f,inset 0 0 85px #fc48276e'},{boxShadow:'inset 0 0 0 1px transparent,inset 0 0 20px transparent'}],{duration:motion.matches?180:620,easing:'ease-out'});break;}
+ case 'stage':toast(value===1?'2막 · 상인이 더 빨리 둘러봐요':'3막 · 시선과 소음을 함께 주의!' );break;
+ case 'end':if(round.clear){result();audio('end');}else resultAt=anim+(motion.matches?.40:.72);break;
  }}
 const phases=[['01 · 새벽 좌판','제3부두 · 위판장'],['02 · 눈치 싸움','제3부두 · 경매 직전'],['03 · 경비견 순찰','제3부두 · 순찰 구역']];
 function update(){const run=round.mode==='run';const stageN=round.stage;const seconds=Math.ceil(Math.max(0,60-round.t));$('score').textContent=String(round.score).padStart(4,'0');$('clock').firstChild.nodeValue=String(seconds).padStart(2,'0');$('timefill').style.transform=`scaleX(${seconds/60})`;$('clock').style.color=seconds<=10&&run?'#ff9d7f':'';$('combo').textContent=`연속 포획 ${round.combo}`;$('phase').textContent=phases[stageN][0];$('location').textContent=phases[stageN][1];$('marketTime').textContent=['04:58','04:59','05:00'][stageN];[...$('strikes').children].forEach((e,i)=>e.classList.toggle('lost',i>=3-round.strikes));$('strikes').setAttribute('aria-label',`기회 ${3-round.strikes}번`);
- $('radar').textContent=round.decoy>0?'미끼로 시선 분산':stageN===2?'소음 한도 주의':'상인의 시선을 피하세요';$('hearing').hidden=stageN<2||!run;$('noise').style.transform=`scaleX(${round.noise/100})`;$('noise').style.background=round.noise>72?'#ff8e78':'';
- const r=round.rival,swatOn=run&&['paw','tug'].includes(r.state);swat.setAttribute('aria-disabled',String(!swatOn));bait.setAttribute('aria-disabled',String(!run||!round.baits||round.decoy>.25||round.block>0));$('baitcount').textContent=round.baits;
+ $('radar').textContent=round.decoy>0?'미끼로 시선 분산':stageN===2?'시선 · 소음 주의':'상인의 시선을 피하세요';$('hearing').hidden=stageN<2||!run;$('noise').style.transform=`scaleX(${round.noise/100})`;$('noise').style.background=round.noise>72?'#ff8e78':'';
+ const r=round.rival;if(markUntil<=anim)impactTag.hidden=true;if(r.state!=='tug'&&tugUntil<=anim)tugMeter.hidden=true;const swatOn=run&&['paw','tug'].includes(r.state);swat.setAttribute('aria-disabled',String(!swatOn));bait.setAttribute('aria-disabled',String(!run||!round.baits||round.decoy>.25||round.block>0));$('baitcount').textContent=round.baits;
  for(let i=0;i<6;i++){
   const f=round.target(i),n=tagNodes[i],b=n.button;if(n.f!==f){n.f=f;b.dataset.empty=String(!f);n.name.textContent=f?.name||'';n.size.textContent=f?`${SIZE[f.rank]} · ${f.points}`:'';b.setAttribute('aria-label',f?`${i+1}번 ${f.name} ${f.points}점, 누르고 기다리기`:'빈 좌판');}
-  const h=round.held===i;b.classList.toggle('hold',h);b.classList.toggle('ready',h&&f&&round.progress>=f.hold);b.classList.toggle('rival',run&&r.slot===i);const [x,,z]=spots[i];const watch=run&&stageN<2&&round.decoy<=0&&Math.abs(Math.atan2(x,z+2.8)-round.gaze)<(stageN===0?.245:.30);b.classList.toggle('threat',watch);if(h&&f)n.meter.style.transform=`scaleX(${Math.min(1,round.progress/f.hold)})`;
+  const h=round.held===i;b.classList.toggle('hold',h);b.classList.toggle('ready',h&&f&&round.progress>=f.hold);b.classList.toggle('rival',run&&r.slot===i);const [x,,z]=spots[i];const watch=run&&round.watched[i];b.classList.toggle('threat',watch);if(h&&f)n.meter.style.transform=`scaleX(${Math.min(1,round.progress/f.hold)})`;
   if(view){const [l,t]=view.project([x,1.18,z]);b.style.left=`${l}px`;b.style.top=`${t+(stage.clientWidth<=690?(i<3?16:0):8)}px`;}
  }
  paw.hidden=!swatOn;if(swatOn&&view){const [x,y,z]=spots[r.slot];const width=stage.clientWidth;let [l,t]=view.project([x+.4,y+.33,z-.12]);paw.style.left=`${Math.max(53,Math.min(width-53,l))}px`;paw.style.top=`${t-25}px`;paw.dataset.tug=String(r.state==='tug');paw.textContent=r.state==='tug'?`쟁탈 ${Math.max(0,Math.ceil((.99-round.tension)/.43))}번!`:'앞발 쳐내기';}
@@ -58,11 +87,11 @@ function update(){const run=round.mode==='run';const stageN=round.stage;const se
  else if(round.block>0){hint='잠깐 몸을 숨기는 중';sub='큰 생선일수록 더 오래 걸려요. 작은 생선부터 노려보세요.';}
  else if(r.state==='tug'){hint='쟁탈전! 누른 채 앞발 쳐내기를 연타하세요.';sub='다른 손가락이나 Space로 세 번 쳐내세요.';}
  else if(swatOn){hint='라이벌 앞발 도착! 지금 쳐내세요.';sub='보라색 앞발 표시나 아래 버튼을 탭하세요.';}
- else if(f){const done=round.progress>=f.hold;hint=done?'지금 놓으면 획득!':`${f.name} 끌어오는 중`;sub=done?'손을 떼서 바구니에 담으세요.':stageN===2?'소음 게이지가 찰 것 같으면 놓으세요.':'위험하면 손을 떼고 다음 기회를 노리세요.';}
- else {hint=stageN===2?'소음이 가라앉으면 다시 생선을 노리세요.':'생선을 꾹 누르고, 준비되면 떼세요.';sub=stageN===2?'큰 생선과 앞발 치기는 소음이 더 커요.':'큰 생선은 점수가 높고 라이벌이 더 자주 노려요.';}
+ else if(f){const done=round.progress>=f.hold;hint=done?'지금 놓으면 획득!':`${f.name} 끌어오는 중`;sub=done?'손을 떼서 바구니에 담으세요.':stageN===2?'시선이 닿거나 소음이 차기 전에 놓으세요.':'위험하면 손을 떼고 다음 기회를 노리세요.';}
+ else {hint=stageN===2?'상인의 시선과 경비견의 소음을 살피세요.':'생선을 꾹 누르고, 준비되면 떼세요.';sub=stageN===2?'큰 생선과 앞발 치기는 소음이 더 커요.':'큰 생선은 점수가 높고 라이벌이 더 자주 노려요.';}
  $('hint').textContent=hint;$('subhint').textContent=sub;
 }
-function launch(){retreat();round=new Round(Math.random,evt);$('result').hidden=true;$('splash').hidden=true;$('sharestatus').textContent='';$('feedback').className='';audioUnlock();try{document.activeElement?.blur();}catch{}round.start();toast('새벽 장사 시작!');update();}
+function launch(){retreat();edgeFlash?.cancel();resultAt=0;view?.resetEffects();effects.querySelectorAll('.impact-ring,.impact-spark').forEach(e=>e.remove());impactTag.hidden=tugMeter.hidden=true;markUntil=tugUntil=tugLinger=0;tugOutcome='';round=new Round(Math.random,evt);$('result').hidden=true;$('splash').hidden=true;$('sharestatus').textContent='';$('feedback').className='';audioUnlock();try{document.activeElement?.blur();}catch{}round.start();toast('새벽 장사 시작!');update();}
 start.addEventListener('click',launch);$('again').addEventListener('click',launch);
 function result(){const isRecord=round.score>record;if(isRecord){record=round.score;storage.set('record',record);}$('headline').textContent=round.clear?(isRecord?'신기록! 제3부두를 접수하다':'해 뜨기 전에 어시장 탈출'):'들켰다! 골목으로 후퇴';$('resultscore').textContent=`${round.score.toLocaleString('ko-KR')}점`;
  const count=Object.values(round.caught).reduce((a,b)=>a+b,0);$('resultdetails').textContent=`생선 ${count}마리 · 앞발 ${round.swats}회 · 쟁탈 승리 ${round.tugs}회\n최고 연속 ${round.bestCombo} · 개인 최고 ${record.toLocaleString('ko-KR')}점`; $('resultdetails').style.whiteSpace='pre-line';$('result').hidden=false;}
@@ -77,5 +106,5 @@ function showModal(title,kind){retreat();pause=true;mutedByModal=true;$('modalti
 $('book').addEventListener('click',()=>showModal('생선 도감','book'));$('credits').addEventListener('click',()=>showModal('제작 정보','credits'));$('modalclose').addEventListener('click',()=>modal.close());modal.addEventListener('close',()=>{pause=false;mutedByModal=false;stamp=0;});
 round=new Round(Math.random,evt);
 async function boot(){try{view=new MarketView($('world'));await view.load((a,b)=>{start.textContent=`시장을 여는 중… ${a}/${b}`;});start.textContent='시장 들어가기';start.disabled=false;update();requestAnimationFrame(tick);}catch(e){console.error('Market load failed',e);start.textContent='시장을 열지 못했어요';stage.classList.add('error');}}
-function tick(now){requestAnimationFrame(tick);if(document.hidden){stamp=0;return;}if(!stamp)stamp=now;const dt=Math.min(.35,(now-stamp)/1000);stamp=now;if(!pause){if(round.mode==='run'){let rest=dt;while(rest>0){const q=Math.min(rest,.025);round.step(q);rest-=q;}}anim+=dt;if(toastAge>0&&(toastAge-=dt)<=0)$('feedback').className='';}if(now-lastRender>=29){const renderDt=Math.min(.11,(now-lastRender)/1000);lastRender=now;update();view.render(round,anim,renderDt);}}
+function tick(now){requestAnimationFrame(tick);if(document.hidden){stamp=0;return;}if(!stamp)stamp=now;const dt=Math.min(.35,(now-stamp)/1000);stamp=now;if(!pause){if(round.mode==='run'){let rest=dt;while(rest>0){const q=Math.min(rest,.025);round.step(q);rest-=q;}}anim+=dt;if(resultAt>0&&anim>=resultAt){resultAt=0;result();audio('end');}if(toastAge>0&&(toastAge-=dt)<=0)$('feedback').className='';}if(now-lastRender>=29){const renderDt=Math.min(.11,(now-lastRender)/1000);lastRender=now;update();view.render(round,anim,renderDt);}}
 boot();
