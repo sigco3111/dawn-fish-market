@@ -1,1 +1,1 @@
-{"name":"dawn-fish-market","version":"0.1.1","private":true,"type":"module","scripts":{"build":"esbuild main.mjs --bundle --minify --format=iife --outfile=10-fm-v011.js","test":"node qa.mjs"},"dependencies":{"three":"0.181.2"},"devDependencies":{"esbuild":"0.28.2"}}
+{"name":"dawn-fish-market","version":"0.1.2","private":true,"type":"module","scripts":{"build":"esbuild main.mjs --bundle --minify --format=iife --outfile=2-10-fm-v012.js","test":"node qa.mjs"},"dependencies":{"three":"0.181.2"},"devDependencies":{"esbuild":"0.28.2"}}
